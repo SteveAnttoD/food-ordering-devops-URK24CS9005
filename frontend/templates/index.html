@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1">
+
+    <title>Food Ordering System</title>
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <header>
+        <h1>FoodExpress</h1>
+        <p>Order your favourite food</p>
+    </header>
+
+    <h2>Food Menu</h2>
+
+    <div id="menu"></div>
+
+    <h2>Orders</h2>
+
+    <div id="orders"></div>
+
+    <script src="{{ url_for('static', filename='script.js') }}">
+    </script>
+
+</body>
+
+</html>
