@@ -1,35 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
-
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
-
-    <title>Food Ordering System</title>
-
-    <link rel="stylesheet"
-          href="{{ url_for('static', filename='style.css') }}">
-</head>
-
-<body>
-
-    <header>
-        <h1>FoodExpress</h1>
-        <p>Order your favourite food</p>
-    </header>
-
-    <h2>Food Menu</h2>
-
-    <div id="menu"></div>
-
-    <h2>Orders</h2>
-
-    <div id="orders"></div>
-
-    <script src="{{ url_for('static', filename='script.js') }}">
-    </script>
-
-</body>
-
-</html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf" content="{{ csrf }}"><title>FoodExpress</title><link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}"><script defer src="{{ url_for('static',filename='script.js') }}"></script></head>
+<body><header><h1>FoodExpress</h1><p>Order your favourite food</p><nav><a href="#restaurants">Restaurants</a> <a href="#menu">Menu</a> <a href="#cart">Cart</a> <a href="#orders">Orders</a></nav></header>
+<main><p id="message" role="status"></p>
+<section id="auth"><h2>Account</h2><form id="register"><input name="name" placeholder="Name" required><input name="email" type="email" placeholder="Email" required><input name="password" type="password" minlength="8" placeholder="Password" required><button>Register</button></form><form id="login"><input name="email" type="email" placeholder="Email" required><input name="password" type="password" placeholder="Password" required><button>Login</button></form></section>
+<section id="profile" hidden><h2>Your profile</h2><p id="identity"></p><form id="profileForm"><input name="name" placeholder="Name" required><input name="phone" placeholder="Phone" required><button>Update profile</button></form><button id="logout">Logout</button></section>
+<section><h2>Restaurants</h2><div id="restaurants" class="grid"></div><form id="restaurantForm" hidden><h3>Manage restaurants (admin)</h3><input name="id" type="number" min="1" placeholder="ID (blank to add)"><input name="name" placeholder="Restaurant name" required><input name="location" placeholder="Location" required><input name="description" placeholder="Description" required><button>Save restaurant</button></form></section>
+<section><h2>Food Menu</h2><label>Filter restaurant <select id="filter"><option value="">All restaurants</option></select></label><div id="menu" class="grid"></div></section>
+<section id="cartSection" hidden><h2>Shopping Cart</h2><div id="cart"></div><p id="total"></p><form id="checkout"><input name="address" placeholder="Delivery address" required><button>Place order</button></form></section>
+<section id="orderSection" hidden><h2>Orders, Payment &amp; Tracking</h2><button id="refresh">Refresh orders</button><div id="orders"></div></section>
+</main></body></html>

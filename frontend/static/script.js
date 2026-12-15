@@ -1,83 +1,24 @@
-// Display food items
-async function loadMenu() {
-
-    const response = await fetch("/api/menu");
-    const foods = await response.json();
-
-    const menu = document.getElementById("menu");
-    menu.replaceChildren();
-
-    foods.forEach(food => {
-
-        const card = document.createElement("div");
-        card.className = "card";
-
-        const title = document.createElement("h3");
-        title.textContent = food.name;
-
-        const price = document.createElement("p");
-        price.textContent = `₹${food.price}`;
-
-        const button = document.createElement("button");
-        button.textContent = "Order Now";
-        button.onclick = () => placeOrder(food.id);
-
-        card.append(title, price, button);
-        menu.append(card);
-
-    });
-}
-
-
-// Place order
-async function placeOrder(id) {
-
-    const response = await fetch("/api/orders", {
-
-        method: "POST",
-
-        headers: {
-            "Content-Type": "application/json"
-        },
-
-        body: JSON.stringify({
-            food_id: id,
-            quantity: 1
-        })
-    });
-
-    const result = await response.json();
-
-    alert(result.message);
-
-    if (response.ok) {
-        loadOrders();
-    }
-}
-
-
-// Display orders
-async function loadOrders() {
-
-    const response = await fetch("/api/orders");
-    const orders = await response.json();
-
-    const container = document.getElementById("orders");
-    container.replaceChildren();
-
-    orders.forEach(order => {
-
-        const row = document.createElement("p");
-
-        row.textContent =
-            `Order #${order.id} - ${order.name} - ` +
-            `₹${order.total} - ${order.status}`;
-
-        container.append(row);
-
-    });
-}
-
-
-loadMenu();
-loadOrders();
+let csrf=document.querySelector('meta[name="csrf"]').content, me=null, foods=[];
+const $=id=>document.getElementById(id);
+function el(tag,value){const node=document.createElement(tag); if(value!==undefined)node.textContent=value;return node;}
+function button(label,fn){const b=el('button',label);b.type='button';b.onclick=()=>run(fn);return b;}
+function money(n){return '₹'+n;}
+function message(t){$('message').textContent=t;}
+async function api(path,method='GET',data={}){const options={method};if(method!=='GET'){options.headers={'Content-Type':'application/json','X-CSRF-Token':csrf};options.body=JSON.stringify(data);}const r=await fetch('/api'+path,options);const d=await r.json();if(!r.ok)throw Error(d.message||'Request failed');if(d.csrf)csrf=d.csrf;return d;}
+async function run(fn){try{await fn();}catch(e){message(e.message);}}
+function form(id,fn){$(id).onsubmit=e=>{e.preventDefault();run(()=>fn(Object.fromEntries(new FormData(e.target))));};}
+form('register',async d=>{const r=await api('/register','POST',d);message(r.message+' — please log in');$('register').reset();});
+form('login',async d=>{await api('/login','POST',d);$('login').reset();await refresh();message('Logged in');});
+$('logout').onclick=()=>run(async()=>{await api('/logout','POST');await refresh();message('Logged out');});
+form('profileForm',async d=>{await api('/profile','PUT',d);await refresh();message('Profile updated');});
+form('restaurantForm',async d=>{await api('/restaurants'+(d.id?'/'+Number(d.id):''),d.id?'PUT':'POST',d);$('restaurantForm').reset();await loadRestaurants();await loadMenu();message('Restaurant saved');});
+async function loadRestaurants(){const list=await api('/restaurants');const selection=$('filter').value;$('restaurants').replaceChildren();$('filter').replaceChildren(new Option('All restaurants',''));for(const r of list){const card=el('div');card.className='card';card.append(el('h3',r.name),el('p',r.description),el('small',r.location+' · ID '+r.id),button('View menu',()=>{$('filter').value=r.id;renderMenu();}));$('restaurants').append(card);$('filter').add(new Option(r.name,r.id));} $('filter').value=selection;}
+async function loadMenu(){foods=await api('/menu');renderMenu();}
+function renderMenu(){$('menu').replaceChildren();for(const f of foods.filter(x=>!$('filter').value||String(x.restaurant_id)===$('filter').value)){const card=el('div');card.className='card';card.append(el('h3',f.name),el('small',f.restaurant),el('p',f.description),el('p',money(f.price)),button('Add to cart',async()=>{if(!me)throw Error('Please log in first');await api('/cart','POST',{food_id:f.id,quantity:1});await loadCart();message('Added to cart');}));$('menu').append(card);}}
+$('filter').onchange=renderMenu;
+async function loadCart(){const d=await api('/cart');$('cart').replaceChildren();for(const item of d.items){const line=el('div');line.className='line';const qty=el('input');qty.type='number';qty.min=1;qty.max=99;qty.value=item.quantity;qty.setAttribute('aria-label','Quantity for '+item.name);line.append(el('span',item.name+' · '+money(item.price)),qty,button('Update',async()=>{await api('/cart/'+item.id,'PUT',{quantity:Number(qty.value)});await loadCart();}),button('Remove',async()=>{await api('/cart/'+item.id,'DELETE');await loadCart();}));$('cart').append(line);} $('total').textContent='Total: '+money(d.total);$('checkout').hidden=!d.items.length;}
+form('checkout',async d=>{const o=await api('/orders','POST',d);$('checkout').reset();await loadCart();await loadOrders();message('Order #'+o.order_id+' created. Simulate payment below.');});
+async function loadOrders(){const list=await api('/orders');$('orders').replaceChildren();if(!list.length)$('orders').append(el('p','No orders yet'));for(const o of list){const card=el('div');card.className='card';card.append(el('h3','Order #'+o.id+' · '+money(o.total)),el('p',o.items.map(i=>i.name+' × '+i.quantity).join(', ')),el('p','Address: '+o.address),el('p','Payment: '+o.payment_status+' | Order: '+o.status),el('p','Delivery: '+o.delivery_status+(o.delivery_person?' — '+o.delivery_person+' / '+o.delivery_phone:'')));if(o.user_id===me.id&&o.payment_status!=='Paid'){for(const success of [true,false])card.append(button(success?'Simulate successful payment':'Simulate failed payment',async()=>{await api('/payment/'+o.id,'POST',{success});await loadOrders();}));}if(me.role==='admin'){if(o.status==='Confirmed')card.append(button('Start preparing',async()=>{await api('/tracking/'+o.id,'PATCH',{status:'Preparing'});await loadOrders();}));if(o.status==='Preparing'){const name=el('input'),phone=el('input');name.placeholder='Delivery person';phone.placeholder='Contact number';card.append(name,phone,button('Assign delivery',async()=>{await api('/delivery/'+o.id,'POST',{name:name.value,phone:phone.value});await loadOrders();}));}const next={'Assigned':'Out for delivery','Out for delivery':'Delivered'}[o.delivery_status];if(next)card.append(button(next,async()=>{await api('/delivery/'+o.id,'PATCH',{status:next});await loadOrders();}));}card.append(button('Track order',async()=>{const t=await api('/tracking/'+o.id),d=await api('/delivery/'+o.id);message('Order #'+o.id+': '+t.status+' | Delivery: '+d.delivery_status);await loadOrders();}));$('orders').append(card);}}
+$('refresh').onclick=()=>run(loadOrders);
+async function refresh(){try{me=await api('/profile');}catch(e){me=null;} $('auth').hidden=!!me;$('profile').hidden=!me;$('cartSection').hidden=!me;$('orderSection').hidden=!me;$('restaurantForm').hidden=me?.role!=='admin';if(me){$('identity').textContent=me.email+' ('+me.role+')';$('profileForm').elements.name.value=me.name;$('profileForm').elements.phone.value=me.phone;await loadCart();await loadOrders();}else{$('cart').replaceChildren();$('orders').replaceChildren();}await loadRestaurants();await loadMenu();}
+run(refresh);
